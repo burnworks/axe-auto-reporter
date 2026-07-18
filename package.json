@@ -1,7 +1,7 @@
 {
   "name": "axe-auto-reporter.js",
   "type": "module",
-  "version": "3.2.0",
+  "version": "3.2.1",
   "description": "Automated accessibility testing script using @axe-core/puppeteer, outputting results as HTML.",
   "license": "MIT",
   "author": "burnworks",
@@ -18,19 +18,20 @@
   "scripts": {
     "check": "node axe-auto-reporter.mjs",
     "checkcsv": "node axe-auto-reporter.mjs --mode csv",
-    "buildcss": "npx @tailwindcss/cli -i ./src/styles.css -o ./template/styles.css --minify"
+    "buildcss": "npx @tailwindcss/cli -i ./src/styles.css -o ./template/styles.css --minify",
+    "test": "node --test"
   },
   "engines": {
-    "node": ">=22.0.0"
+    "node": ">=22.12.0"
   },
   "dependencies": {
-    "@axe-core/puppeteer": "^4.10.2",
-    "@tailwindcss/cli": "^4.1.13",
+    "@axe-core/puppeteer": "^4.12.1",
     "minimist": "^1.2.8",
-    "p-limit": "^7.1.1",
-    "puppeteer": "^24.22.3"
+    "p-limit": "^7.3.0",
+    "puppeteer": "^25.3.0"
   },
   "devDependencies": {
-    "tailwindcss": "^4.1.13"
+    "@tailwindcss/cli": "^4.3.3",
+    "tailwindcss": "^4.3.3"
   }
 }

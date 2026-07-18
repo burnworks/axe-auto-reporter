@@ -133,9 +133,15 @@ export class CsvReportBuilder {
             return '';
         }
 
-        const stringValue = String(value)
+        let stringValue = String(value)
             .replace(/\r\n/g, '\n')
             .replace(/\r/g, '\n');
+
+        // Prevent spreadsheet applications from interpreting untrusted report
+        // content as a formula when the CSV file is opened.
+        if (/^[=+\-@\t]/.test(stringValue)) {
+            stringValue = `'${stringValue}`;
+        }
 
         const needsQuotes = stringValue.includes(this.delimiter)
             || stringValue.includes('"')

@@ -1,13 +1,13 @@
 /**
  * @fileoverview Automated accessibility testing script using axe-core and Puppeteer
- * @version 3.1.1
+ * @version 3.2.1
  * @author burnworks
- * @requires node >=22.0.0
+ * @requires node >=22.12.0
  */
 
 import { mkdir, readFile, writeFile } from 'fs/promises';
 import puppeteer from 'puppeteer';
-import { loadPage } from '@axe-core/puppeteer';
+import { AxePuppeteer } from '@axe-core/puppeteer';
 import AXELOCALES_JA from 'axe-core/locales/ja.json' with { type: 'json' };
 import path from 'path';
 import minimist from 'minimist';
@@ -733,26 +733,42 @@ try {
     const initializePage = async (url, index, total, browser, navigationTimeout, maxPageSize) => {
         console.log(`Processing ${index}/${total}: ${url}`);
 
-        const axeBuilder = await loadPage(browser, url.trim());
-        const page = axeBuilder.page;
-
-        await page.setDefaultNavigationTimeout(navigationTimeout);
-        await page.setDefaultTimeout(navigationTimeout);
-        await page.setJavaScriptEnabled(true);
-
+        const page = await browser.newPage();
         const eventHandlers = [];
-        if (maxPageSize > 0) {
-            const responseHandler = (response) => {
-                const contentLength = response.headers()['content-length'];
-                if (contentLength && parseInt(contentLength, 10) > maxPageSize) {
-                    throw new Error(`Page size exceeds limit: ${contentLength} bytes`);
-                }
-            };
-            page.on('response', responseHandler);
-            eventHandlers.push({ event: 'response', handler: responseHandler });
-        }
+        let pageSizeError = null;
 
-        return { page, axeBuilder, eventHandlers };
+        try {
+            await page.setDefaultNavigationTimeout(navigationTimeout);
+            await page.setDefaultTimeout(navigationTimeout);
+            await page.setJavaScriptEnabled(true);
+            await page.setBypassCSP(true);
+
+            if (maxPageSize > 0) {
+                const responseHandler = (response) => {
+                    const contentLength = Number.parseInt(response.headers()['content-length'], 10);
+                    if (Number.isFinite(contentLength) && contentLength > maxPageSize && !pageSizeError) {
+                        pageSizeError = new Error(`Page size exceeds limit: ${contentLength} bytes`);
+                    }
+                };
+                page.on('response', responseHandler);
+                eventHandlers.push({ event: 'response', handler: responseHandler });
+            }
+
+            await page.goto(url.trim(), { timeout: navigationTimeout });
+
+            if (pageSizeError) {
+                throw pageSizeError;
+            }
+
+            return {
+                page,
+                axeBuilder: new AxePuppeteer(page),
+                eventHandlers
+            };
+        } catch (error) {
+            await safeCleanupPage(page, eventHandlers, index);
+            throw error;
+        }
     };
 
     const captureScreenshot = async (page, enableScreenshots, screenshotFormat, screenshotQuality) => {
@@ -853,7 +869,11 @@ try {
                     console.warn(`\x1b[33mWarning: Failed to remove ${event} handler for page ${index}:\x1b[0m`, error.message);
                 }
             }
-            await page.close();
+            try {
+                await page.close();
+            } catch (error) {
+                console.warn(`\x1b[33mWarning: Failed to close page ${index}:\x1b[0m`, error.message);
+            }
         }
     };
 
@@ -970,7 +990,12 @@ try {
     }
 
     await cleanup();
-    console.log('\x1b[32mAll URLs processed successfully!\x1b[0m');
+    if (failed > 0) {
+        console.error('\x1b[31mProcessing completed with errors.\x1b[0m');
+        process.exitCode = 1;
+    } else {
+        console.log('\x1b[32mAll URLs processed successfully!\x1b[0m');
+    }
 } catch (error) {
     console.error('\x1b[31mFatal error occurred:\x1b[0m');
     console.error('Error type:', error.constructor.name);
