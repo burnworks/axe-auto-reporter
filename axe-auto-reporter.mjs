@@ -16,6 +16,7 @@ import { isIP } from 'net';
 import config from './config.mjs';
 import { CsvReportBuilder } from './utils/csv-report.mjs';
 import { generateBaseFilename } from './utils/filename.mjs';
+import { renderTemplate } from './utils/template.mjs';
 
 
 /**
@@ -1208,12 +1209,12 @@ async function generateHtmlReport(url, results, screenshotRelativePath, locale, 
         ? `<img src="${escapeHtml(screenshotRelativePath)}" alt="${escapeHtml(translate('labelImgAlt'))}" loading="lazy">`
         : '<div class="no-screenshot">Screenshot disabled for memory optimization</div>';
 
-    return template
-        .replace('{{STYLE}}', `<style>${cssContent}</style>`)
-        .replace('{{LOCALE}}', locale)
-        .replace('{{PAGE_TITLE}}', translate('labelTitle'))
-        .replace('{{URL}}', escapeHtml(url))
-        .replace('{{HEADER}}', `
+    return renderTemplate(template, {
+        STYLE: `<style>${cssContent}</style>`,
+        LOCALE: locale,
+        PAGE_TITLE: translate('labelTitle'),
+        URL: escapeHtml(url),
+        HEADER: `
             <hgroup class="title">
                 <h1>${translate('labelTitle')}</h1>
                 <p class="testUrl">
@@ -1221,8 +1222,8 @@ async function generateHtmlReport(url, results, screenshotRelativePath, locale, 
                     ${escapeHtml(url)}
                 </p>
             </hgroup>
-        `)
-        .replace('{{CONTENT}}', `
+        `,
+        CONTENT: `
             <div class="main-contents">
                 <div class="screenshot">
                     ${screenshotContent}
@@ -1254,5 +1255,6 @@ async function generateHtmlReport(url, results, screenshotRelativePath, locale, 
                     ${violationHtml}
                 </div>
             </div>
-        `);
+        `
+    });
 };

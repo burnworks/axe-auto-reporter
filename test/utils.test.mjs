@@ -10,6 +10,7 @@ import {
     isValidFilename,
     sanitizeFilenamePart
 } from '../utils/filename.mjs';
+import { renderTemplate } from '../utils/template.mjs';
 
 test('filename utilities produce safe filenames', () => {
     assert.equal(sanitizeFilenamePart('../CON/test?.html'), '_CON_test_.html');
@@ -18,6 +19,38 @@ test('filename utilities produce safe filenames', () => {
     assert.equal(filename, 'example.com_a_path_q_hello_20world');
     assert.equal(isValidFilename(filename), true);
     assert.equal(isValidFilename('../unsafe'), false);
+});
+
+test('long URLs sharing the same beginning get distinct filenames', () => {
+    const longPath = encodeURIComponent('アクセシビリティ方針について');
+    const longQuery = 'q='.padEnd(150, 'x');
+    const longHost = [60, 60].map(length => 'h'.repeat(length)).join('.');
+    const pairs = [
+        [`https://example.com/${longPath}/a`, `https://example.com/${longPath}/b`],
+        [`https://example.com/?${longQuery}a`, `https://example.com/?${longQuery}b`],
+        [`https://${longHost}.example.com/`, `https://${longHost}.example.org/`],
+        [`https://example.com/${longPath}/?${longQuery}a`, `https://example.com/${longPath}/?${longQuery}b`]
+    ];
+
+    for (const [first, second] of pairs) {
+        const filename = generateBaseFilename(first);
+        assert.notEqual(filename, generateBaseFilename(second));
+        assert.equal(filename, generateBaseFilename(first));
+        assert.equal(isValidFilename(`${filename}.html`), true);
+    }
+});
+
+test('raw and browser-normalized forms of a long URL share a filename', () => {
+    const rawUrl = 'https://EXAMPLE.com/アクセシビリティ方針について/a';
+    assert.equal(generateBaseFilename(rawUrl), generateBaseFilename(new URL(rawUrl).href));
+});
+
+test('template values are inserted literally', () => {
+    const content = "$& $` $' $$ $1 $&#039; {{URL}}";
+    assert.equal(
+        renderTemplate('<p>{{URL}}</p>{{CONTENT}}{{UNKNOWN}}', { URL: 'https://example.com/', CONTENT: content }),
+        `<p>https://example.com/</p>${content}{{UNKNOWN}}`
+    );
 });
 
 test('CSV reports escape fields and neutralize spreadsheet formulas', async () => {
