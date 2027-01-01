@@ -3,12 +3,18 @@
  * @version 1.0.0
  */
 
+import { createHash } from 'node:crypto';
+
+const MAX_PART_LENGTH = 100;
+const MAX_BASE_LENGTH = 200;
+const HASH_LENGTH = 12;
+
 /**
- * Sanitizes a string to be safe for use as part of a filename
+ * Replaces characters that are unsafe in filenames, without limiting the length
  * @param {string} str - String to sanitize
- * @returns {string} Sanitized string safe for filenames
+ * @returns {string} Sanitized string of any length
  */
-export const sanitizeFilenamePart = (str) => {
+const replaceUnsafeCharacters = (str) => {
     if (!str || typeof str !== 'string') return '';
     
     return str
@@ -17,12 +23,21 @@ export const sanitizeFilenamePart = (str) => {
         .replace(/[<>:"/\\|?*\x00-\x1F]/g, '_')
         .replace(/^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/i, '_reserved_')
         .replace(/[^a-zA-Z0-9\-_.]/g, '_')
-        .replace(/_{2,}/g, '_')
-        .substring(0, 100);
+        .replace(/_{2,}/g, '_');
 };
 
 /**
- * Generates a base filename from a URL with proper sanitization and length limits
+ * Sanitizes a string to be safe for use as part of a filename
+ * @param {string} str - String to sanitize
+ * @returns {string} Sanitized string safe for filenames
+ */
+export const sanitizeFilenamePart = (str) =>
+    replaceUnsafeCharacters(str).substring(0, MAX_PART_LENGTH);
+
+/**
+ * Generates a base filename from a URL with proper sanitization and length limits.
+ * When any part has to be shortened, a hash of the full URL is appended so that
+ * long URLs sharing the same beginning do not overwrite each other's results.
  * @param {string} url - URL to generate filename from
  * @returns {string} Generated filename (without extension)
  * @throws {Error} When URL is invalid or empty
@@ -37,22 +52,26 @@ export const generateBaseFilename = (url) => {
         const parsedURL = new URL(url);
         
         const domain = parsedURL.hostname ? 
-            sanitizeFilenamePart(parsedURL.hostname) : 'unknown_host';
+            replaceUnsafeCharacters(parsedURL.hostname) : 'unknown_host';
         
         let pathName = parsedURL.pathname || '';
         pathName = pathName.slice(1).replace(/\/$/g, '');
         pathName = pathName.replace(/\.\./g, '');
-        pathName = sanitizeFilenamePart(pathName);
+        pathName = replaceUnsafeCharacters(pathName);
         
         let queryString = parsedURL.search ? parsedURL.search.slice(1) : '';
-        queryString = sanitizeFilenamePart(queryString);
+        queryString = replaceUnsafeCharacters(queryString);
         
-        baseFilename = domain + 
-            (pathName ? '_' + pathName : '') + 
-            (queryString ? '_' + queryString : '');
+        const parts = [domain, pathName, queryString].filter(Boolean);
+        baseFilename = parts.map(part => part.substring(0, MAX_PART_LENGTH)).join('_');
         
-        if (baseFilename.length > 200) {
-            baseFilename = baseFilename.substring(0, 200) + '_truncated';
+        const isShortened = parts.some(part => part.length > MAX_PART_LENGTH)
+            || baseFilename.length > MAX_BASE_LENGTH;
+        if (isShortened) {
+            // Hash the normalized URL: build-summary.mjs regenerates this name
+            // from the URL reported by the browser, not from the raw input.
+            const hash = createHash('sha256').update(parsedURL.href).digest('hex').substring(0, HASH_LENGTH);
+            baseFilename = baseFilename.substring(0, MAX_BASE_LENGTH) + '_' + hash;
         }
         
     } catch (urlError) {
