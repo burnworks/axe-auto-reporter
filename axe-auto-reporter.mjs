@@ -1,6 +1,6 @@
 /**
  * @fileoverview Automated accessibility testing script using axe-core and Puppeteer
- * @version 3.2.2
+ * @version 3.2.3
  * @author burnworks
  * @requires node >=22.12.0
  */
