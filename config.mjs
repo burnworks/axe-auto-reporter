@@ -42,8 +42,8 @@
  * @property {string} stylesPath - Path to CSS styles file
  * @property {number} jsonIndentation - Number of spaces for JSON pretty printing
  * @property {number} navigationTimeout - Navigation timeout in milliseconds
- * @property {string[]} allowedDomains - Allowed domains for URL testing (empty array allows all)
- * @property {string[]} blockedDomains - Blocked domains for URL testing
+ * @property {string[]} allowedDomains - Allowed domains for URL testing, including redirects (empty array allows all)
+ * @property {string[]} blockedDomains - Blocked domains for URL testing, including redirects
  * @property {boolean} enableSandbox - Enable browser sandbox for security
  * @property {number} maxPageSize - Maximum page size in bytes (0 = unlimited)
  */

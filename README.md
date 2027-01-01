@@ -70,6 +70,16 @@ This creates the usual JSON files and additionally writes `report.csv` in each r
 
 通常どおり JSON ファイルが作成され、加えて結果ディレクトリ直下に `report.csv` が保存されます。このモードでは HTML レポートとスクリーンショットの出力はスキップされます。
 
+`report.csv` is encoded in UTF-8 with a BOM so that it can be opened directly in Excel. If you read it from a program, make sure the BOM is handled.
+
+`report.csv` は Excel で直接開けるように BOM 付き UTF-8 で出力されます。プログラムで読み込む場合は BOM の扱いにご注意ください。
+
+#### HTTP errors and redirects
+
+Pages that return an HTTP error (400 or above) are still tested, and a warning is displayed. If a page redirects to a domain that is not permitted by `allowedDomains` / `blockedDomains` in `config.mjs`, the redirect is stopped before connecting and the URL is treated as failed.
+
+HTTP エラー（400 以上）を返すページもテストは実行され、警告が表示されます。`config.mjs` の `allowedDomains` / `blockedDomains` で許可されていないドメインへリダイレクトされる場合は、接続前に停止し、その URL は失敗として扱われます。
+
 ## Configuration
 
 The configuration file is config.mjs. You can set the following items:
