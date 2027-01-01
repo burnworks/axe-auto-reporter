@@ -16,6 +16,7 @@ import config from './config.mjs';
 import { CsvReportBuilder } from './utils/csv-report.mjs';
 import { getFailureMessages } from './utils/failure-messages.mjs';
 import { generateBaseFilename } from './utils/filename.mjs';
+import { getHttpErrorStatus, installNavigationGuard } from './utils/navigation.mjs';
 import { renderTemplate } from './utils/template.mjs';
 import { isUrlAllowed } from './utils/url-policy.mjs';
 
@@ -575,7 +576,9 @@ try {
         let eventHandlers = [];
 
         try {
-            ({ page, axeBuilder, eventHandlers } = await initializePage(url, index, total, browser, navigationTimeout, maxPageSize));
+            let navigationGuard;
+            let httpErrorStatus;
+            ({ page, axeBuilder, eventHandlers, navigationGuard, httpErrorStatus } = await initializePage(url, index, total, browser, navigationTimeout, maxPageSize));
 
             const screenshotBuffer = await captureScreenshot(
                 page,
@@ -586,12 +589,15 @@ try {
 
             const results = await runAccessibilityTest(axeBuilder, localeData, tags);
 
+            // Scripts on the page may have tried to navigate after it was loaded
+            navigationGuard.assertNotBlocked();
+
             await saveResults(url, results, screenshotBuffer, screenshotFormat, locale, templatePath, stylesPath, jsonFolder, htmlFolder, screenshotFolder, jsonIndentation);
 
             await cleanupMemory(results, index);
 
             console.log(`\x1b[32mCompleted!\x1b[0m ${index}/${total}: ${url}`);
-            return { url, success: true };
+            return { url, success: true, httpErrorStatus };
 
         } catch (error) {
             return handleProcessingError(error, url);
@@ -624,16 +630,37 @@ try {
                 eventHandlers.push({ event: 'response', handler: responseHandler });
             }
 
-            await page.goto(url.trim(), { timeout: navigationTimeout });
+            const navigationGuard = await installNavigationGuard(
+                page,
+                (target) => isUrlAllowed(target, allowedDomains, blockedDomains)
+            );
+            eventHandlers.push({ event: 'request', handler: navigationGuard.handler });
+
+            let response;
+            try {
+                response = await page.goto(url.trim(), { timeout: navigationTimeout });
+            } catch (error) {
+                // Prefer the policy message over the generic network error
+                navigationGuard.assertNotBlocked();
+                throw error;
+            }
+            navigationGuard.assertNotBlocked();
 
             if (pageSizeError) {
                 throw pageSizeError;
             }
 
+            const httpErrorStatus = getHttpErrorStatus(response);
+            if (httpErrorStatus) {
+                console.warn(`\x1b[33mWarning: HTTP ${httpErrorStatus} returned. The error page will be tested:\x1b[0m ${url}`);
+            }
+
             return {
                 page,
                 axeBuilder: new AxePuppeteer(page),
-                eventHandlers
+                eventHandlers,
+                navigationGuard,
+                httpErrorStatus
             };
         } catch (error) {
             await safeCleanupPage(page, eventHandlers, index);
@@ -852,6 +879,14 @@ try {
     console.log(`✅ Successful: ${successful}`);
     if (failed > 0) {
         console.log(`❌ Failed: ${failed}`);
+    }
+
+    const httpErrors = results
+        .filter(r => r.status === 'fulfilled' && r.value.httpErrorStatus)
+        .map(r => r.value);
+    if (httpErrors.length > 0) {
+        console.warn(`⚠️ Tested pages that returned an HTTP error: ${httpErrors.length}`);
+        httpErrors.forEach(({ url, httpErrorStatus }) => console.warn(`  - ${httpErrorStatus}: ${url}`));
     }
 
     if (csvReportBuilder) {

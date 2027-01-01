@@ -113,7 +113,8 @@ test('CSV reports escape fields and neutralize spreadsheet formulas', async () =
         await report.close();
 
         const csv = await readFile(filePath, 'utf8');
-        assert.match(csv, /^url,チェック内容,/);
+        assert.match(csv, /^\uFEFFurl,チェック内容,/);
+        assert.equal(csv.lastIndexOf('\uFEFF'), 0);
         assert.match(csv, /'\=HYPERLINK\(""https:\/\/example\.com""\)/);
         assert.match(csv, /'\+SUM\(1,1\)/);
         assert.match(csv, /"Contains, comma"/);

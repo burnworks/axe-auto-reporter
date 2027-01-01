@@ -14,6 +14,9 @@ const CSV_HEADERS = [
     'DOM'
 ];
 
+// Lets Excel detect UTF-8 when the file is opened directly
+const UTF8_BOM = '\uFEFF';
+
 const endStream = (stream) => new Promise((resolve, reject) => {
     stream.end((error) => {
         if (error) {
@@ -58,7 +61,7 @@ export class CsvReportBuilder {
             flags: 'w',
             highWaterMark
         });
-        this.stream.write(CSV_HEADERS.join(this.delimiter) + this.newline);
+        this.stream.write(UTF8_BOM + CSV_HEADERS.join(this.delimiter) + this.newline);
     }
 
     /**
