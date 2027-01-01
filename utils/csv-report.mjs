@@ -1,5 +1,6 @@
 import { createWriteStream } from 'fs';
 import { once } from 'events';
+import { getFailureMessages } from './failure-messages.mjs';
 
 const CSV_HEADERS = [
     'url',
@@ -78,24 +79,13 @@ export class CsvReportBuilder {
 
             const nodes = Array.isArray(violation?.nodes) ? violation.nodes : [];
             for (const node of nodes) {
-                const failureMessages = [];
-                if (Array.isArray(node?.any)) {
-                    failureMessages.push(...node.any.map(item => item?.message).filter(Boolean));
-                }
-                if (Array.isArray(node?.none)) {
-                    failureMessages.push(...node.none.map(item => item?.message).filter(Boolean));
-                }
-                if (Array.isArray(node?.all)) {
-                    failureMessages.push(...node.all.map(item => item?.message).filter(Boolean));
-                }
-
                 const row = {
                     url,
                     'チェック内容': checkSummary,
                     helpUrl,
                     tag: tags,
                     '影響度': this.impactLabel(node?.impact) || '',
-                    '発見された問題点': failureMessages.join('\n'),
+                    '発見された問題点': getFailureMessages(node).join('\n'),
                     '修正提案': node?.failureSummary || '',
                     '対象HTML': node?.html || '',
                     DOM: Array.isArray(node?.target) ? node.target.join(' | ') : ''

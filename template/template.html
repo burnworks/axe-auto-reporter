@@ -25,6 +25,11 @@
         document.addEventListener('DOMContentLoaded', () => {
             const impactLevels = ['minor', 'moderate', 'serious', 'critical'];
 
+            // The filter is not rendered when the page has no violations
+            if (impactLevels.some(level => !document.getElementById(`filter-${level}`))) {
+                return;
+            }
+
             const updateVisibility = () => {
                 const checkedLevels = impactLevels.filter(level => document.getElementById(`filter-${level}`).checked);
                 document.querySelectorAll('[data-impact]').forEach(element => {
