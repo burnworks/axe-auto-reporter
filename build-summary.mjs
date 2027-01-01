@@ -9,7 +9,6 @@ import fs from 'fs/promises';
 import path from 'path';
 import minimist from 'minimist';
 import config from './config.mjs';
-import { generateBaseFilename } from './utils/filename.mjs';
 
 const translations = {
     ja: {
@@ -208,18 +207,9 @@ const buildSummary = async () => {
             }
         }
 
-
-        let baseFilename;
-        try {
-            baseFilename = generateBaseFilename(url);
-        } catch (error) {
-            console.warn(`Failed to generate filename for URL: ${url}`, error);
-            try {
-                baseFilename = 'invalid_url_' + Date.now() + '_' + Math.random().toString(36).substring(2, 8);
-            } catch (randomError) {
-                baseFilename = 'invalid_url_' + Date.now() + '_fallback';
-            }
-        }
+        // The JSON and HTML reports share a base filename. Do not derive it from
+        // data.url: after a redirect that is the final URL, not the listed one.
+        const baseFilename = path.basename(file, '.json');
 
         Object.keys(impactCounts).forEach(impact => {
             globalStats[impact] += impactCounts[impact];

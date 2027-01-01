@@ -68,8 +68,8 @@ export const generateBaseFilename = (url) => {
         const isShortened = parts.some(part => part.length > MAX_PART_LENGTH)
             || baseFilename.length > MAX_BASE_LENGTH;
         if (isShortened) {
-            // Hash the normalized URL: build-summary.mjs regenerates this name
-            // from the URL reported by the browser, not from the raw input.
+            // Hash the normalized URL so that equivalent spellings of the same
+            // URL (raw or percent-encoded) keep the same filename.
             const hash = createHash('sha256').update(parsedURL.href).digest('hex').substring(0, HASH_LENGTH);
             baseFilename = baseFilename.substring(0, MAX_BASE_LENGTH) + '_' + hash;
         }

@@ -5,12 +5,14 @@ import path from 'node:path';
 import test from 'node:test';
 
 import { CsvReportBuilder } from '../utils/csv-report.mjs';
+import { getFailureMessages } from '../utils/failure-messages.mjs';
 import {
     generateBaseFilename,
     isValidFilename,
     sanitizeFilenamePart
 } from '../utils/filename.mjs';
 import { renderTemplate } from '../utils/template.mjs';
+import { isUrlAllowed } from '../utils/url-policy.mjs';
 
 test('filename utilities produce safe filenames', () => {
     assert.equal(sanitizeFilenamePart('../CON/test?.html'), '_CON_test_.html');
@@ -51,6 +53,38 @@ test('template values are inserted literally', () => {
         renderTemplate('<p>{{URL}}</p>{{CONTENT}}{{UNKNOWN}}', { URL: 'https://example.com/', CONTENT: content }),
         `<p>https://example.com/</p>${content}{{UNKNOWN}}`
     );
+});
+
+test('failure messages include any, none and all checks', () => {
+    assert.deepEqual(getFailureMessages({
+        any: [{ message: 'any' }],
+        none: [{ message: 'none' }],
+        all: [{ message: 'all' }, { message: '' }]
+    }), ['any', 'none', 'all']);
+    assert.deepEqual(getFailureMessages({ all: [{ message: 'only all' }] }), ['only all']);
+    assert.deepEqual(getFailureMessages(undefined), []);
+});
+
+test('blocked hosts cover IPv6, CIDR ranges and subdomains', () => {
+    const blocked = ['localhost', '::1', '10.0.0.0/8', 'fd00::/8', 'example.net'];
+    const cases = [
+        ['http://[::1]/', false],
+        ['http://[::1]:8080/path', false],
+        ['http://[0:0:0:0:0:0:0:1]/', false],
+        ['http://[fd12::1]/', false],
+        ['http://[2001:db8::1]/', true],
+        ['http://localhost/', false],
+        ['http://10.1.2.3/', false],
+        ['http://11.1.2.3/', true],
+        ['https://sub.example.net/', false],
+        ['https://example.com/', true]
+    ];
+    for (const [url, expected] of cases) {
+        assert.equal(isUrlAllowed(url, [], blocked), expected, url);
+    }
+    assert.equal(isUrlAllowed('http://[::1]/', [], ['[::1]']), false);
+    assert.equal(isUrlAllowed('http://[2001:db8::1]/', ['2001:db8::1'], blocked), true);
+    assert.equal(isUrlAllowed('https://example.com/', ['example.org'], blocked), false);
 });
 
 test('CSV reports escape fields and neutralize spreadsheet formulas', async () => {
