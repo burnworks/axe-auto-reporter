@@ -20,6 +20,14 @@ cd axe-auto-reporter
 npm install
 ```
 
+npm 12 or newer blocks install scripts by default, so Chrome for Puppeteer may not be downloaded by `npm install`. If Chrome is missing when you run the tests, install it with the following command. You may also need to run it again after updating Puppeteer.
+
+npm 12 以降ではインストール時のスクリプトが既定でブロックされるため、`npm install` を実行しても Puppeteer が使用する Chrome がダウンロードされないことがあります。テスト実行時に Chrome が見つからないというエラーが出る場合は、次のコマンドでインストールしてください。Puppeteer を更新した後にも、再度実行が必要になることがあります。
+
+```sh
+npx puppeteer browsers install chrome
+```
+
 ### Create `urls.txt`
 
 Rename `urls.sample.txt` to `urls.txt` and edit it to create a list of URLs you wish to test. Separate each URL with a newline.
